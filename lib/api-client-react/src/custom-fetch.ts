@@ -360,6 +360,11 @@ export async function customFetch<T = unknown>(
 
   const requestInfo = { method, url: resolveUrl(input) };
 
+  // Always include credentials (cookies) for session-based auth
+  if (init.credentials === undefined) {
+    init.credentials = "include";
+  }
+
   const response = await fetch(input, { ...init, method, headers });
 
   if (!response.ok) {

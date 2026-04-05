@@ -3,20 +3,38 @@ info:
   # Do not change the title, if the title changes, the import paths will be broken
   title: Api
   version: 0.1.0
-  description: API specification
+  description: EduConnect - Plataforma de Aulas ao Vivo
 servers:
   - url: /api
     description: Base API path
 tags:
   - name: health
     description: Health operations
+  - name: auth
+    description: Authentication
+  - name: disciplines
+    description: Disciplines/Subjects management
+  - name: instructors
+    description: Instructor management
+  - name: students
+    description: Student management
+  - name: bookings
+    description: Class booking and scheduling
+  - name: availability
+    description: Instructor availability
+  - name: messages
+    description: Admin messages
+  - name: admin
+    description: Admin operations
+  - name: dashboard
+    description: Dashboard summaries
+
 paths:
   /healthz:
     get:
       operationId: healthCheck
       tags: [health]
       summary: Health check
-      description: Returns server health status
       responses:
         "200":
           description: Healthy
@@ -24,6 +42,644 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+
+  # AUTH
+  /auth/register/student:
+    post:
+      operationId: registerStudent
+      tags: [auth]
+      summary: Register a new student
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterStudentBody"
+      responses:
+        "201":
+          description: Student registered
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/register/instructor:
+    post:
+      operationId: registerInstructor
+      tags: [auth]
+      summary: Register a new instructor
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterInstructorBody"
+      responses:
+        "201":
+          description: Instructor registered, awaiting approval
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "400":
+          description: Bad request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/login:
+    post:
+      operationId: login
+      tags: [auth]
+      summary: Login
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginBody"
+      responses:
+        "200":
+          description: Logged in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthResponse"
+        "401":
+          description: Invalid credentials
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /auth/logout:
+    post:
+      operationId: logout
+      tags: [auth]
+      summary: Logout
+      responses:
+        "200":
+          description: Logged out
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+
+  /auth/me:
+    get:
+      operationId: getCurrentUser
+      tags: [auth]
+      summary: Get current user
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CurrentUser"
+        "401":
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  # DISCIPLINES
+  /disciplines:
+    get:
+      operationId: listDisciplines
+      tags: [disciplines]
+      summary: List all disciplines
+      responses:
+        "200":
+          description: List of disciplines
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Discipline"
+
+    post:
+      operationId: createDiscipline
+      tags: [disciplines]
+      summary: Create a discipline (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateDisciplineBody"
+      responses:
+        "201":
+          description: Discipline created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Discipline"
+
+  /disciplines/{id}:
+    get:
+      operationId: getDiscipline
+      tags: [disciplines]
+      summary: Get a discipline by ID
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Discipline
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Discipline"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+    patch:
+      operationId: updateDiscipline
+      tags: [disciplines]
+      summary: Update a discipline (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateDisciplineBody"
+      responses:
+        "200":
+          description: Updated discipline
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Discipline"
+
+    delete:
+      operationId: deleteDiscipline
+      tags: [disciplines]
+      summary: Delete a discipline (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # INSTRUCTORS
+  /instructors:
+    get:
+      operationId: listInstructors
+      tags: [instructors]
+      summary: List approved instructors (optionally filter by discipline)
+      parameters:
+        - name: disciplineId
+          in: query
+          required: false
+          schema:
+            type: ["integer", "null"]
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: ["string", "null"]
+            enum: [pending, approved, rejected, null]
+      responses:
+        "200":
+          description: List of instructors
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Instructor"
+
+  /instructors/{id}:
+    get:
+      operationId: getInstructor
+      tags: [instructors]
+      summary: Get instructor details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Instructor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstructorDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+    patch:
+      operationId: updateInstructor
+      tags: [instructors]
+      summary: Update instructor profile
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateInstructorBody"
+      responses:
+        "200":
+          description: Updated instructor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Instructor"
+
+  /instructors/{id}/approve:
+    post:
+      operationId: approveInstructor
+      tags: [instructors, admin]
+      summary: Approve an instructor (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Instructor approved
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Instructor"
+
+  /instructors/{id}/reject:
+    post:
+      operationId: rejectInstructor
+      tags: [instructors, admin]
+      summary: Reject an instructor (admin only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RejectInstructorBody"
+      responses:
+        "200":
+          description: Instructor rejected
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Instructor"
+
+  # AVAILABILITY
+  /instructors/{id}/availability:
+    get:
+      operationId: getInstructorAvailability
+      tags: [availability]
+      summary: Get instructor availability slots
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: month
+          in: query
+          required: false
+          schema:
+            type: ["string", "null"]
+      responses:
+        "200":
+          description: Availability slots
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/AvailabilitySlot"
+
+    post:
+      operationId: createAvailabilitySlot
+      tags: [availability]
+      summary: Create availability slot (instructor only)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateAvailabilitySlotBody"
+      responses:
+        "201":
+          description: Availability slot created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AvailabilitySlot"
+
+  /availability/{slotId}:
+    delete:
+      operationId: deleteAvailabilitySlot
+      tags: [availability]
+      summary: Remove availability slot (instructor only)
+      parameters:
+        - name: slotId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "204":
+          description: Deleted
+
+  # BOOKINGS
+  /bookings:
+    get:
+      operationId: listBookings
+      tags: [bookings]
+      summary: List bookings for current user (student or instructor)
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: ["string", "null"]
+      responses:
+        "200":
+          description: List of bookings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Booking"
+
+    post:
+      operationId: createBooking
+      tags: [bookings]
+      summary: Create a booking (student)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateBookingBody"
+      responses:
+        "201":
+          description: Booking created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Booking"
+
+  /bookings/{id}:
+    get:
+      operationId: getBooking
+      tags: [bookings]
+      summary: Get booking details
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Booking detail
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BookingDetail"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+
+  /bookings/{id}/confirm-student:
+    post:
+      operationId: confirmBookingStudent
+      tags: [bookings]
+      summary: Student confirms class was completed
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Confirmed by student
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Booking"
+
+  /bookings/{id}/confirm-instructor:
+    post:
+      operationId: confirmBookingInstructor
+      tags: [bookings]
+      summary: Instructor confirms class was completed
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Confirmed by instructor
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Booking"
+
+  /bookings/{id}/cancel:
+    post:
+      operationId: cancelBooking
+      tags: [bookings]
+      summary: Cancel a booking
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        "200":
+          description: Booking cancelled
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Booking"
+
+  # ADMIN BOOKINGS
+  /admin/bookings:
+    get:
+      operationId: listAllBookings
+      tags: [admin, bookings]
+      summary: List all bookings (admin only)
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: ["string", "null"]
+      responses:
+        "200":
+          description: All bookings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BookingDetail"
+
+  # MESSAGES
+  /messages:
+    get:
+      operationId: listMessages
+      tags: [messages]
+      summary: List messages (admin sees all, users see their own)
+      responses:
+        "200":
+          description: Messages
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/Message"
+
+    post:
+      operationId: sendMessage
+      tags: [messages]
+      summary: Send a message to admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SendMessageBody"
+      responses:
+        "201":
+          description: Message sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+
+  /messages/{id}/reply:
+    post:
+      operationId: replyMessage
+      tags: [messages]
+      summary: Reply to a message (admin)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReplyMessageBody"
+      responses:
+        "200":
+          description: Reply sent
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Message"
+
+  # DASHBOARD
+  /dashboard/summary:
+    get:
+      operationId: getDashboardSummary
+      tags: [dashboard]
+      summary: Get admin dashboard summary
+      responses:
+        "200":
+          description: Dashboard summary
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DashboardSummary"
+
+  /dashboard/recent-bookings:
+    get:
+      operationId: getRecentBookings
+      tags: [dashboard]
+      summary: Get recent bookings for dashboard
+      responses:
+        "200":
+          description: Recent bookings
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/BookingDetail"
+
+  /dashboard/instructor-stats:
+    get:
+      operationId: getInstructorStats
+      tags: [dashboard]
+      summary: Get stats for current instructor
+      responses:
+        "200":
+          description: Instructor stats
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InstructorStats"
+
 components:
   schemas:
     HealthStatus:
@@ -34,3 +690,543 @@ components:
       required:
         - status
 
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
+      required:
+        - error
+
+    SuccessResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+      required:
+        - success
+
+    RegisterStudentBody:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        password:
+          type: string
+        phone:
+          type: ["string", "null"]
+      required:
+        - name
+        - email
+        - password
+
+    RegisterInstructorBody:
+      type: object
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+        password:
+          type: string
+        phone:
+          type: ["string", "null"]
+        bio:
+          type: string
+        hourlyRate:
+          type: number
+        skills:
+          type: string
+        disciplineIds:
+          type: array
+          items:
+            type: integer
+      required:
+        - name
+        - email
+        - password
+        - bio
+        - hourlyRate
+        - skills
+
+    LoginBody:
+      type: object
+      properties:
+        email:
+          type: string
+        password:
+          type: string
+      required:
+        - email
+        - password
+
+    AuthResponse:
+      type: object
+      properties:
+        user:
+          $ref: "#/components/schemas/CurrentUser"
+        message:
+          type: string
+      required:
+        - user
+
+    CurrentUser:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        role:
+          type: string
+          enum: [student, instructor, admin]
+        instructorId:
+          type: ["integer", "null"]
+        studentId:
+          type: ["integer", "null"]
+        instructorStatus:
+          type: ["string", "null"]
+      required:
+        - id
+        - name
+        - email
+        - role
+
+    Discipline:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
+        icon:
+          type: ["string", "null"]
+        instructorCount:
+          type: integer
+        createdAt:
+          type: string
+      required:
+        - id
+        - name
+        - description
+        - category
+        - instructorCount
+        - createdAt
+
+    CreateDisciplineBody:
+      type: object
+      properties:
+        name:
+          type: string
+        description:
+          type: string
+        category:
+          type: string
+        icon:
+          type: ["string", "null"]
+      required:
+        - name
+        - description
+        - category
+
+    UpdateDisciplineBody:
+      type: object
+      properties:
+        name:
+          type: ["string", "null"]
+        description:
+          type: ["string", "null"]
+        category:
+          type: ["string", "null"]
+        icon:
+          type: ["string", "null"]
+
+    Instructor:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: ["string", "null"]
+        bio:
+          type: string
+        hourlyRate:
+          type: number
+        skills:
+          type: string
+        status:
+          type: string
+          enum: [pending, approved, rejected]
+        rating:
+          type: ["number", "null"]
+        totalClasses:
+          type: integer
+        disciplines:
+          type: array
+          items:
+            $ref: "#/components/schemas/Discipline"
+        createdAt:
+          type: string
+      required:
+        - id
+        - userId
+        - name
+        - email
+        - bio
+        - hourlyRate
+        - skills
+        - status
+        - totalClasses
+        - disciplines
+        - createdAt
+
+    InstructorDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+        userId:
+          type: integer
+        name:
+          type: string
+        email:
+          type: string
+        phone:
+          type: ["string", "null"]
+        bio:
+          type: string
+        hourlyRate:
+          type: number
+        skills:
+          type: string
+        status:
+          type: string
+          enum: [pending, approved, rejected]
+        rating:
+          type: ["number", "null"]
+        totalClasses:
+          type: integer
+        disciplines:
+          type: array
+          items:
+            $ref: "#/components/schemas/Discipline"
+        availability:
+          type: array
+          items:
+            $ref: "#/components/schemas/AvailabilitySlot"
+        createdAt:
+          type: string
+      required:
+        - id
+        - userId
+        - name
+        - email
+        - bio
+        - hourlyRate
+        - skills
+        - status
+        - totalClasses
+        - disciplines
+        - availability
+        - createdAt
+
+    UpdateInstructorBody:
+      type: object
+      properties:
+        bio:
+          type: ["string", "null"]
+        hourlyRate:
+          type: ["number", "null"]
+        skills:
+          type: ["string", "null"]
+        phone:
+          type: ["string", "null"]
+        disciplineIds:
+          type: ["array", "null"]
+          items:
+            type: integer
+
+    RejectInstructorBody:
+      type: object
+      properties:
+        reason:
+          type: ["string", "null"]
+
+    AvailabilitySlot:
+      type: object
+      properties:
+        id:
+          type: integer
+        instructorId:
+          type: integer
+        date:
+          type: string
+        startTime:
+          type: string
+        endTime:
+          type: string
+        isBooked:
+          type: boolean
+      required:
+        - id
+        - instructorId
+        - date
+        - startTime
+        - endTime
+        - isBooked
+
+    CreateAvailabilitySlotBody:
+      type: object
+      properties:
+        date:
+          type: string
+        startTime:
+          type: string
+        endTime:
+          type: string
+      required:
+        - date
+        - startTime
+        - endTime
+
+    Booking:
+      type: object
+      properties:
+        id:
+          type: integer
+        studentId:
+          type: integer
+        instructorId:
+          type: integer
+        disciplineId:
+          type: integer
+        availabilitySlotId:
+          type: integer
+        hours:
+          type: integer
+        totalPrice:
+          type: number
+        status:
+          type: string
+          enum: [pending, confirmed, completed, cancelled]
+        meetLink:
+          type: ["string", "null"]
+        studentConfirmed:
+          type: boolean
+        instructorConfirmed:
+          type: boolean
+        scheduledAt:
+          type: string
+        notes:
+          type: ["string", "null"]
+        paymentStatus:
+          type: string
+          enum: [pending, paid, refunded]
+        createdAt:
+          type: string
+      required:
+        - id
+        - studentId
+        - instructorId
+        - disciplineId
+        - availabilitySlotId
+        - hours
+        - totalPrice
+        - status
+        - studentConfirmed
+        - instructorConfirmed
+        - scheduledAt
+        - paymentStatus
+        - createdAt
+
+    BookingDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+        studentId:
+          type: integer
+        instructorId:
+          type: integer
+        disciplineId:
+          type: integer
+        availabilitySlotId:
+          type: integer
+        hours:
+          type: integer
+        totalPrice:
+          type: number
+        status:
+          type: string
+          enum: [pending, confirmed, completed, cancelled]
+        meetLink:
+          type: ["string", "null"]
+        studentConfirmed:
+          type: boolean
+        instructorConfirmed:
+          type: boolean
+        scheduledAt:
+          type: string
+        notes:
+          type: ["string", "null"]
+        paymentStatus:
+          type: string
+          enum: [pending, paid, refunded]
+        studentName:
+          type: string
+        instructorName:
+          type: string
+        disciplineName:
+          type: string
+        createdAt:
+          type: string
+      required:
+        - id
+        - studentId
+        - instructorId
+        - disciplineId
+        - availabilitySlotId
+        - hours
+        - totalPrice
+        - status
+        - studentConfirmed
+        - instructorConfirmed
+        - scheduledAt
+        - paymentStatus
+        - studentName
+        - instructorName
+        - disciplineName
+        - createdAt
+
+    CreateBookingBody:
+      type: object
+      properties:
+        instructorId:
+          type: integer
+        disciplineId:
+          type: integer
+        availabilitySlotId:
+          type: integer
+        hours:
+          type: integer
+        notes:
+          type: ["string", "null"]
+      required:
+        - instructorId
+        - disciplineId
+        - availabilitySlotId
+        - hours
+
+    Message:
+      type: object
+      properties:
+        id:
+          type: integer
+        senderId:
+          type: integer
+        senderName:
+          type: string
+        senderRole:
+          type: string
+        subject:
+          type: string
+        content:
+          type: string
+        replyContent:
+          type: ["string", "null"]
+        repliedAt:
+          type: ["string", "null"]
+        createdAt:
+          type: string
+      required:
+        - id
+        - senderId
+        - senderName
+        - senderRole
+        - subject
+        - content
+        - createdAt
+
+    SendMessageBody:
+      type: object
+      properties:
+        subject:
+          type: string
+        content:
+          type: string
+      required:
+        - subject
+        - content
+
+    ReplyMessageBody:
+      type: object
+      properties:
+        content:
+          type: string
+      required:
+        - content
+
+    DashboardSummary:
+      type: object
+      properties:
+        totalStudents:
+          type: integer
+        totalInstructors:
+          type: integer
+        pendingInstructors:
+          type: integer
+        totalBookings:
+          type: integer
+        completedBookings:
+          type: integer
+        pendingBookings:
+          type: integer
+        totalRevenue:
+          type: number
+        unreadMessages:
+          type: integer
+      required:
+        - totalStudents
+        - totalInstructors
+        - pendingInstructors
+        - totalBookings
+        - completedBookings
+        - pendingBookings
+        - totalRevenue
+        - unreadMessages
+
+    InstructorStats:
+      type: object
+      properties:
+        totalClasses:
+          type: integer
+        upcomingClasses:
+          type: integer
+        completedClasses:
+          type: integer
+        totalEarnings:
+          type: number
+        pendingEarnings:
+          type: number
+        rating:
+          type: ["number", "null"]
+      required:
+        - totalClasses
+        - upcomingClasses
+        - completedClasses
+        - totalEarnings
+        - pendingEarnings
